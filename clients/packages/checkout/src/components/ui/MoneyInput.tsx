@@ -57,7 +57,7 @@ const MoneyInput = (props: Props) => {
   const getUnits = useCallback(
     (value: string): number => {
       let newAmount = Number.parseFloat(value)
-      if (isNaN(newAmount)) {
+      if (!Number.isFinite(newAmount) || newAmount < 0) {
         newAmount = 0
       }
       if (isNonDecimalCurrency) {
@@ -236,6 +236,7 @@ const MoneyInput = (props: Props) => {
       }
 
       if (e.key === 'ArrowDown') {
+        e.preventDefault()
         const parsedValue = Number.parseFloat(e.currentTarget.value)
 
         const newValue = Math.max(

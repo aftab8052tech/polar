@@ -4,8 +4,14 @@ import {
   createCheckout,
   createFixedPrice,
   createSeatBasedPrice,
+  createUnitBasedPrice,
 } from './test-utils/makeCheckout'
-import { getFixedPrice, hasProductCheckout } from './guards'
+import {
+  getFixedPrice,
+  getSeatPrice,
+  getUnitPrice,
+  hasProductCheckout,
+} from './guards'
 
 describe('hasProductCheckout', () => {
   const baseCheckout = {
@@ -94,5 +100,89 @@ describe('getFixedPrice', () => {
     })
 
     expect(getFixedPrice(checkout)).toBe(eurPrice)
+  })
+
+  it('matches price currency case-insensitively', () => {
+    const eurPrice = createFixedPrice({
+      id: 'price_fixed_eur',
+      price_currency: 'eur',
+    })
+    const checkout = createCheckout({
+      currency: 'EUR',
+      product_price: eurPrice,
+      prices: { prod_1: [eurPrice] },
+    })
+
+    expect(getFixedPrice(checkout)).toBe(eurPrice)
+  })
+
+  it('returns null when prices map has no entry for the checkout product', () => {
+    const fixedPrice = createFixedPrice({ id: 'price_fixed' })
+    const checkout = createCheckout({
+      product_price: fixedPrice,
+      prices: { other_prod: [fixedPrice] },
+    })
+
+    expect(getFixedPrice(checkout)).toBeNull()
+  })
+})
+
+describe('getSeatPrice', () => {
+  it('returns the seat-based price matching the checkout currency', () => {
+    const usdSeat = createSeatBasedPrice({
+      id: 'price_seat_usd',
+      price_currency: 'usd',
+    })
+    const eurSeat = createSeatBasedPrice({
+      id: 'price_seat_eur',
+      price_currency: 'eur',
+    })
+    const checkout = createCheckout({
+      currency: 'eur',
+      product_price: eurSeat,
+      prices: { prod_1: [usdSeat, eurSeat] },
+    })
+
+    expect(getSeatPrice(checkout)).toBe(eurSeat)
+  })
+
+  it('returns null when there is no seat-based price', () => {
+    const fixedPrice = createFixedPrice({ id: 'price_fixed' })
+    const checkout = createCheckout({
+      product_price: fixedPrice,
+      prices: { prod_1: [fixedPrice] },
+    })
+
+    expect(getSeatPrice(checkout)).toBeNull()
+  })
+})
+
+describe('getUnitPrice', () => {
+  it('returns the unit-based price matching the checkout currency', () => {
+    const usdUnit = createUnitBasedPrice({
+      id: 'price_unit_usd',
+      price_currency: 'usd',
+    })
+    const eurUnit = createUnitBasedPrice({
+      id: 'price_unit_eur',
+      price_currency: 'eur',
+    })
+    const checkout = createCheckout({
+      currency: 'eur',
+      product_price: eurUnit,
+      prices: { prod_1: [usdUnit, eurUnit] },
+    })
+
+    expect(getUnitPrice(checkout)).toBe(eurUnit)
+  })
+
+  it('returns null when there is no unit-based price', () => {
+    const fixedPrice = createFixedPrice({ id: 'price_fixed' })
+    const checkout = createCheckout({
+      product_price: fixedPrice,
+      prices: { prod_1: [fixedPrice] },
+    })
+
+    expect(getUnitPrice(checkout)).toBeNull()
   })
 })

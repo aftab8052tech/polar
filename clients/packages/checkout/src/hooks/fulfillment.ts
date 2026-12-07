@@ -21,6 +21,21 @@ export const useCheckoutFulfillmentListener = (
       let checkoutSuccessful = false
       let orderCreated = false
       let webhookEventDelivered = false
+      let timeoutId: ReturnType<typeof setTimeout> | undefined
+
+      const cleanup = () => {
+        if (timeoutId !== undefined) {
+          clearTimeout(timeoutId)
+          timeoutId = undefined
+        }
+        checkoutEvents.off('checkout.updated', checkoutUpdatedListener)
+        checkoutEvents.off('checkout.order_created', orderCreatedListener)
+        checkoutEvents.off(
+          'checkout.webhook_event_delivered',
+          webhookEventDeliveredListener,
+        )
+        controller.abort()
+      }
 
       const checkResolution = () => {
         if (checkoutSuccessful && orderCreated) {
@@ -29,15 +44,15 @@ export const useCheckoutFulfillmentListener = (
           )
         }
         if (checkoutSuccessful && orderCreated && webhookEventDelivered) {
-          controller.abort()
+          cleanup()
           resolve()
         }
       }
 
-      const checkoutUpdatedListener = (data: {
-        status: schemas['CheckoutStatus']
+      const checkoutUpdatedListener = (data?: {
+        status?: schemas['CheckoutStatus']
       }) => {
-        if (data.status === 'succeeded') {
+        if (data?.status === 'succeeded') {
           checkoutSuccessful = true
           setFulfillmentLabel('Payment successful! Processing order...')
           checkoutEvents.off('checkout.updated', checkoutUpdatedListener)
@@ -53,10 +68,10 @@ export const useCheckoutFulfillmentListener = (
       }
       checkoutEvents.on('checkout.order_created', orderCreatedListener)
 
-      const webhookEventDeliveredListener = (data: {
-        status: schemas['CheckoutStatus']
+      const webhookEventDeliveredListener = (data?: {
+        status?: schemas['CheckoutStatus']
       }) => {
-        if (data.status === 'succeeded') {
+        if (data?.status === 'succeeded') {
           webhookEventDelivered = true
           checkoutEvents.off(
             'checkout.webhook_event_delivered',
@@ -71,8 +86,8 @@ export const useCheckoutFulfillmentListener = (
       )
 
       // Set a timeout to abort the listener if it takes too long
-      setTimeout(() => {
-        controller.abort()
+      timeoutId = setTimeout(() => {
+        cleanup()
         reject()
       }, maxWaitingTimeMs)
     })

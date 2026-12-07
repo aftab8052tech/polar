@@ -95,5 +95,37 @@ describe('useCheckoutFulfillmentListener', () => {
     await vi.advanceTimersByTimeAsync(1)
     await expect(promise).rejects.toBeUndefined()
     expect(abortMock).toHaveBeenCalled()
+    expect(events.listenerCount('checkout.updated')).toBe(0)
+    expect(events.listenerCount('checkout.order_created')).toBe(0)
+    expect(events.listenerCount('checkout.webhook_event_delivered')).toBe(0)
+  })
+
+  it('clears timeout after early resolution', async () => {
+    vi.useFakeTimers()
+    const promise = renderListener(
+      { product_price: createFixedPrice() },
+      15000,
+    )()
+
+    emitSucceeded()
+    emitOrderCreated()
+    emitWebhookDelivered()
+
+    await expect(promise).resolves.toBeUndefined()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('ignores malformed null or undefined event payloads without throwing', async () => {
+    const promise = renderListener({ product_price: createFixedPrice() })()
+    promise.catch(() => {})
+
+    events.emit('checkout.updated', undefined)
+    events.emit('checkout.webhook_event_delivered', null)
+    expect(await isPending(promise)).toBe(true)
+
+    emitSucceeded()
+    emitOrderCreated()
+    emitWebhookDelivered()
+    await expect(promise).resolves.toBeUndefined()
   })
 })
